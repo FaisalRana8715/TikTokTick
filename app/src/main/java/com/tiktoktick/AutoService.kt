@@ -21,7 +21,7 @@ class AutoService : AccessibilityService() {
         const val STATE_PAUSED = 2
         const val STATE_DONE = 3
 
-        private const val MAX_STROKES = 8
+        private const val MAX_TAPS = 10
         private val SUGGESTED = arrayOf(
             "Suggested", "Suggested accounts", "Suggested for you",
             "You may know", "Others you may know", "Suggested users"
@@ -31,15 +31,15 @@ class AutoService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var state = STATE_IDLE
     private var mode = MODE_FOLLOW
-    private var tapGap = 140L
+    private var tapGap = 110L
     private var count = 0
     private var emptyRounds = 0
     private var stuck = 0
     private var lastFirstKey = ""
+    private var sawSuggested = false
     private var screenH = 2400
     private var armed = false
     private var lastProbe = 0L
-    private var topScrolls = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -58,7 +58,7 @@ class AutoService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!armed || state != STATE_IDLE) return
         val now = System.currentTimeMillis()
-        if (now - lastProbe < 600) return
+        if (now - lastProbe < 500) return
         lastProbe = now
         val root = rootInActiveWindow ?: return
         if (collectTargets(root).size >= 2) {
@@ -69,7 +69,7 @@ class AutoService : AccessibilityService() {
 
     fun configure(m: Int, d: Long) {
         mode = m
-        tapGap = d.coerceIn(70L, 5000L)
+        tapGap = d.coerceIn(60L, 5000L)
     }
 
     fun arm() {
@@ -85,9 +85,10 @@ class AutoService : AccessibilityService() {
         emptyRounds = 0
         stuck = 0
         lastFirstKey = ""
+        sawSuggested = false
         state = STATE_RUNNING
         emit()
-        handler.postDelayed({ cycle() }, 500)
+        handler.postDelayed({ cycle() }, 450)
     }
 
     fun pause() {
@@ -98,22 +99,14 @@ class AutoService : AccessibilityService() {
     }
 
     fun resume() {
-        if (state != STATE_PAUSED) return
-        state = STATE_RUNNING
-        emit()
-        handler.postDelayed({ cycle() }, 300)
-    }
-
-    fun restart() {
-        handler.removeCallbacksAndMessages(null)
-        count = 0
-        emptyRounds = 0
-        stuck = 0
-        lastFirstKey = ""
-        state = STATE_RUNNING
-        emit()
-        topScrolls = 90
-        handler.post(scrollTopStep)
+        if (state == STATE_RUNNING) return
+        if (state == STATE_PAUSED) {
+            state = STATE_RUNNING
+            emit()
+            handler.postDelayed({ cycle() }, 250)
+        } else {
+            start()
+        }
     }
 
     fun stopAll() {
@@ -127,46 +120,34 @@ class AutoService : AccessibilityService() {
         onState?.invoke(state, count)
     }
 
-    private val scrollTopStep = object : Runnable {
-        override fun run() {
-            if (state != STATE_RUNNING) return
-            val root = rootInActiveWindow
-            if (root == null || topScrolls <= 0 || !scrollUp(root)) {
-                handler.postDelayed({ cycle() }, 300)
-                return
-            }
-            topScrolls--
-            handler.postDelayed(this, 70)
-        }
-    }
-
     private fun cycle() {
         if (state != STATE_RUNNING) return
         val root = rootInActiveWindow
         if (root == null) {
-            handler.postDelayed({ cycle() }, 200)
+            handler.postDelayed({ cycle() }, 180)
             return
         }
 
         val all = collectTargets(root)
         val boundary = suggestedY(root)
+        if (boundary > 0) sawSuggested = true
+
         val targets =
             if (boundary > 0) all.filter { it.second.top < boundary } else all
 
-        if (boundary > 0 && targets.isEmpty()) {
-            state = STATE_DONE
-            emit()
-            return
-        }
-
         if (targets.isEmpty()) {
             emptyRounds++
-            if (!scrollDown(root) && emptyRounds > 2) {
+            val finished = if (sawSuggested && boundary < 0) {
+                emptyRounds > 2 || !scrollDown(root)
+            } else {
+                !scrollDown(root) && emptyRounds > 2
+            }
+            if (finished) {
                 state = STATE_DONE
                 emit()
                 return
             }
-            handler.postDelayed({ cycle() }, 300)
+            handler.postDelayed({ cycle() }, 280)
             return
         }
         emptyRounds = 0
@@ -178,7 +159,7 @@ class AutoService : AccessibilityService() {
             stuck = 0
             lastFirstKey = ""
             scrollDown(root)
-            handler.postDelayed({ cycle() }, 320)
+            handler.postDelayed({ cycle() }, 300)
             return
         }
 
@@ -191,7 +172,7 @@ class AutoService : AccessibilityService() {
 
     private fun tapBatch(targets: List<Pair<AccessibilityNodeInfo, Rect>>) {
         if (state != STATE_RUNNING) return
-        val chunk = targets.take(MAX_STROKES)
+        val chunk = targets.take(MAX_TAPS)
         if (chunk.isEmpty()) return
 
         val builder = GestureDescription.Builder()
@@ -201,14 +182,14 @@ class AutoService : AccessibilityService() {
             val path = Path()
             path.moveTo(r.exactCenterX(), r.exactCenterY())
             builder.addStroke(
-                GestureDescription.StrokeDescription(path, offset, 26)
+                GestureDescription.StrokeDescription(path, offset, 24)
             )
             offset += tapGap
         }
         dispatchGesture(builder.build(), null, null)
         count += chunk.size
         emit()
-        handler.postDelayed({ cycle() }, offset + 220)
+        handler.postDelayed({ cycle() }, offset + 180)
     }
 
     private fun unfollowStep(targets: List<Pair<AccessibilityNodeInfo, Rect>>, i: Int) {
@@ -224,21 +205,21 @@ class AutoService : AccessibilityService() {
             emit()
             waitForDialog(0) { unfollowStep(targets, i + 1) }
         } else {
-            handler.postDelayed({ unfollowStep(targets, i + 1) }, 50)
+            handler.postDelayed({ unfollowStep(targets, i + 1) }, 40)
         }
     }
 
     private fun waitForDialog(tries: Int, next: () -> Unit) {
         if (state != STATE_RUNNING) return
         if (tries > 12) {
-            handler.postDelayed(next, 60)
+            handler.postDelayed(next, 50)
             return
         }
         if (confirmUnfollow()) {
-            handler.postDelayed(next, tapGap.coerceAtMost(120))
+            handler.postDelayed(next, tapGap.coerceAtMost(110))
             return
         }
-        handler.postDelayed({ waitForDialog(tries + 1, next) }, 40)
+        handler.postDelayed({ waitForDialog(tries + 1, next) }, 35)
     }
 
     private fun collectTargets(root: AccessibilityNodeInfo):
@@ -328,19 +309,6 @@ class AutoService : AccessibilityService() {
         return swipe(false)
     }
 
-    private fun scrollUp(root: AccessibilityNodeInfo): Boolean {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
-        while (queue.isNotEmpty()) {
-            val n = queue.removeFirst()
-            if (n.isScrollable) {
-                if (n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true
-            }
-            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
-        }
-        return swipe(true)
-    }
-
     private fun swipe(up: Boolean): Boolean {
         val dm = resources.displayMetrics
         val w = dm.widthPixels.toFloat()
@@ -351,7 +319,7 @@ class AutoService : AccessibilityService() {
         path.moveTo(w / 2f, from)
         path.lineTo(w / 2f, to)
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 190))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 180))
             .build()
         return dispatchGesture(gesture, null, null)
     }

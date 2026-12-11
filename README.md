@@ -14,21 +14,19 @@ Download the APK from the latest Actions run, copy it to your phone, install it
 
 ## Use it
 
-Follow: open a profile, tap Followers, press the Start button (the arrow) in the panel.
+Follow: pick Auto Follow, press Show panel, open the profile, open Followers.
+Every visible Follow button is tapped within a second, then the list scrolls
+and it carries on down the whole list.
 
-Unfollow: open your profile, tap Following, switch the panel to U, press Start.
-It closes the "Unfollow?" popup itself.
+Unfollow: pick Auto Unfollow, press Show panel, open your own Following list.
+It closes the "Unfollow?" popup itself before moving to the next one.
 
-Suggested accounts are skipped automatically, so only the profile's real
-followers get followed.
+Suggested accounts at the bottom are skipped.
 
-Panel buttons top to bottom: dragger, F/U mode, Start, Pause, Resume,
-Start over, Minimize, Close.
+Panel: dragger on top, counter, Pause, Resume, Close.
 
 ## Notes
 
 - Screen must stay on and TikTok in front.
-- Taps run in batches: all visible buttons get tapped in about a second,
-  then the list scrolls and it repeats.
 - Delay slider: 70 ms is fastest, 3000 ms is slowest.
 - TikTok caps follows around 200/hour.

@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat
 class MainActivity : AppCompatActivity() {
 
     private var mode = AutoService.MODE_FOLLOW
-    private var delay = 140L
+    private var delay = 110L
     private lateinit var cardFollow: View
     private lateinit var cardUnfollow: View
     private lateinit var speedLabel: TextView
@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 .putExtra("delay", delay))
 
         Toast.makeText(this,
-            "Panel is up. Open TikTok or TikTok Lite, open a profile, tap Followers.",
+            "Panel is up. Open the profile, tap Followers, and it starts on its own.",
             Toast.LENGTH_LONG).show()
 
         moveTaskToBack(true)
