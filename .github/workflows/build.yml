@@ -1,0 +1,1080 @@
+name: Build TikTokTick APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate project files
+        run: |
+          python3 <<'PY'
+          import os, textwrap
+
+          FILES = {}
+
+          FILES[".gitignore"] = '''
+          *.iml
+          .gradle
+          /local.properties
+          /.idea
+          /build
+          /app/build
+          .DS_Store
+          '''
+
+          FILES["settings.gradle.kts"] = '''
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "TikTokTick"
+          include(":app")
+          '''
+
+          FILES["build.gradle.kts"] = '''
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          '''
+
+          FILES["gradle.properties"] = '''
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          '''
+
+          FILES["app/build.gradle.kts"] = '''
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.tiktoktick"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.tiktoktick"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                      signingConfig = signingConfigs.getByName("debug")
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+          }
+          '''
+
+          FILES["app/src/main/AndroidManifest.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.TikTokTick">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".AutoService"
+                      android:exported="false"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService"/>
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config"/>
+                  </service>
+
+                  <service
+                      android:name=".BubbleService"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="floating automation control"/>
+                  </service>
+
+              </application>
+          </manifest>
+          '''
+
+          FILES["app/src/main/res/xml/accessibility_service_config.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked|typeViewScrolled"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagReportViewIds"
+              android:canRetrieveWindowContent="true"
+              android:canPerformGestures="true"
+              android:notificationTimeout="50"
+              android:description="@string/accessibility_desc"
+              android:packageNames="com.zhiliaoapp.musically,com.ss.android.ugc.trill"/>
+          '''
+
+          FILES["app/src/main/res/values/strings.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">TikTokTick</string>
+              <string name="tagline">Automate Your TikTok Activity</string>
+              <string name="accessibility_desc">Lets TikTokTick tap Follow and Following buttons inside TikTok for you.</string>
+          </resources>
+          '''
+
+          FILES["app/src/main/res/values/colors.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="bg">#05060A</color>
+              <color name="card">#0E1018</color>
+              <color name="card_stroke">#222736</color>
+              <color name="cyan">#22D3EE</color>
+              <color name="pink">#FF2D6F</color>
+              <color name="purple">#8B5CF6</color>
+              <color name="white">#FFFFFF</color>
+              <color name="muted">#8A90A6</color>
+          </resources>
+          '''
+
+          FILES["app/src/main/res/values/themes.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.TikTokTick" parent="Theme.Material3.Dark.NoActionBar">
+                  <item name="android:statusBarColor">@color/bg</item>
+                  <item name="android:navigationBarColor">@color/bg</item>
+                  <item name="android:windowBackground">@color/bg</item>
+              </style>
+
+              <style name="LogoText">
+                  <item name="android:textSize">40sp</item>
+                  <item name="android:textStyle">bold</item>
+                  <item name="android:letterSpacing">-0.02</item>
+              </style>
+          </resources>
+          '''
+
+          FILES["app/src/main/res/drawable/bg_screen.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <gradient android:angle="270" android:startColor="#05060A"
+                  android:centerColor="#0B0814" android:endColor="#05060A"/>
+          </shape>
+          '''
+
+          FILES["app/src/main/res/drawable/card_off.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="@color/card"/>
+              <corners android:radius="20dp"/>
+              <stroke android:width="1dp" android:color="@color/card_stroke"/>
+          </shape>
+          '''
+
+          FILES["app/src/main/res/drawable/card_on_cyan.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#06181D"/>
+              <corners android:radius="20dp"/>
+              <stroke android:width="2dp" android:color="@color/cyan"/>
+          </shape>
+          '''
+
+          FILES["app/src/main/res/drawable/card_on_pink.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#1A0710"/>
+              <corners android:radius="20dp"/>
+              <stroke android:width="2dp" android:color="@color/pink"/>
+          </shape>
+          '''
+
+          FILES["app/src/main/res/drawable/sel_card_cyan.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <selector xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:state_selected="true" android:drawable="@drawable/card_on_cyan"/>
+              <item android:drawable="@drawable/card_off"/>
+          </selector>
+          '''
+
+          FILES["app/src/main/res/drawable/sel_card_pink.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <selector xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:state_selected="true" android:drawable="@drawable/card_on_pink"/>
+              <item android:drawable="@drawable/card_off"/>
+          </selector>
+          '''
+
+          FILES["app/src/main/res/drawable/bg_start.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <gradient android:angle="0" android:startColor="@color/cyan"
+                  android:centerColor="@color/purple" android:endColor="@color/pink"/>
+              <corners android:radius="40dp"/>
+          </shape>
+          '''
+
+          FILES["app/src/main/res/drawable/bg_pill.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#0E1018"/>
+              <corners android:radius="24dp"/>
+              <stroke android:width="1dp" android:color="@color/card_stroke"/>
+          </shape>
+          '''
+
+          FILES["app/src/main/res/drawable/bg_bubble.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <gradient android:angle="45" android:startColor="@color/cyan"
+                  android:centerColor="@color/purple" android:endColor="@color/pink"/>
+              <stroke android:width="2dp" android:color="#22FFFFFF"/>
+          </shape>
+          '''
+
+          FILES["app/src/main/res/drawable/ic_logo.xml"] = '''
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="96dp" android:height="96dp"
+              android:viewportWidth="96" android:viewportHeight="96">
+              <path android:pathData="M48,12 a36,36 0 1,0 0.1,0 Z"
+                  android:strokeColor="@color/cyan" android:strokeWidth="5" android:fillColor="#00000000"/>
+              <path android:pathData="M31,49 L43,61 L66,35"
+                  android:strokeColor="@color/pink" android:strokeWidth="7"
+                  android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+          </vector>
+          '''
+
+          FILES["app/src/main/res/drawable/ic_follow.xml"] = '''
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="30dp" android:height="30dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="@color/white"
+                  android:pathData="M11,3.4 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z"/>
+              <path android:fillColor="@color/white"
+                  android:pathData="M3.6,20.4 c0,-4 3.3,-6.4 7.4,-6.4 s7.4,2.4 7.4,6.4 v0.3 h-14.8 Z"/>
+              <path android:strokeColor="@color/cyan" android:strokeWidth="2"
+                  android:strokeLineCap="round"
+                  android:pathData="M19,15.6 v5 M16.5,18.1 h5"/>
+          </vector>
+          '''
+
+          FILES["app/src/main/res/drawable/ic_unfollow.xml"] = '''
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="30dp" android:height="30dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="@color/white"
+                  android:pathData="M11,3.4 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z"/>
+              <path android:fillColor="@color/white"
+                  android:pathData="M3.6,20.4 c0,-4 3.3,-6.4 7.4,-6.4 s7.4,2.4 7.4,6.4 v0.3 h-14.8 Z"/>
+              <path android:strokeColor="@color/pink" android:strokeWidth="2"
+                  android:strokeLineCap="round"
+                  android:pathData="M16.5,18.1 h5"/>
+          </vector>
+          '''
+
+          FILES["app/src/main/res/drawable/ic_shield.xml"] = '''
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="22dp" android:height="22dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:strokeColor="@color/muted" android:strokeWidth="1.6"
+                  android:fillColor="#00000000"
+                  android:pathData="M12,3 L19,6 v6 c0,4.5 -3,7.5 -7,9 c-4,-1.5 -7,-4.5 -7,-9 V6 Z"/>
+              <path android:strokeColor="@color/muted" android:strokeWidth="1.6"
+                  android:strokeLineCap="round" android:fillColor="#00000000"
+                  android:pathData="M8.8,12 L11,14.2 L15.4,9.8"/>
+          </vector>
+          '''
+
+          FILES["app/src/main/res/drawable/ic_bolt.xml"] = '''
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="22dp" android:height="22dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="@color/muted" android:pathData="M13.5,2 L6,13 h5 l-1,9 L18,10 h-5 Z"/>
+          </vector>
+          '''
+
+          FILES["app/src/main/res/drawable/ic_gear.xml"] = '''
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="22dp" android:height="22dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:strokeColor="@color/muted" android:strokeWidth="1.6"
+                  android:fillColor="#00000000"
+                  android:pathData="M12,8.5 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 Z"/>
+              <path android:strokeColor="@color/muted" android:strokeWidth="1.6"
+                  android:strokeLineCap="round"
+                  android:pathData="M12,2.5 v2.2 M12,19.3 v2.2 M4.8,4.8 l1.6,1.6 M17.6,17.6 l1.6,1.6 M2.5,12 h2.2 M19.3,12 h2.2 M4.8,19.2 l1.6,-1.6 M17.6,6.4 l1.6,-1.6"/>
+          </vector>
+          '''
+
+          FILES["app/src/main/res/drawable/ic_launcher_foreground.xml"] = '''
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:pathData="M54,26 a28,28 0 1,0 0.1,0 Z"
+                  android:strokeColor="#22D3EE" android:strokeWidth="5" android:fillColor="#00000000"/>
+              <path android:pathData="M42,56 L51,65 L68,45"
+                  android:strokeColor="#FF2D6F" android:strokeWidth="7"
+                  android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+          </vector>
+          '''
+
+          FILES["app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/bg"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          '''
+
+          FILES["app/src/main/res/layout/view_bubble.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:orientation="vertical"
+              android:gravity="center"
+              android:background="@drawable/bg_bubble"
+              android:paddingTop="14dp"
+              android:paddingBottom="10dp">
+
+              <TextView
+                  android:id="@+id/bubbleIcon"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="▶"
+                  android:textColor="@color/white"
+                  android:textSize="20sp"/>
+
+              <TextView
+                  android:id="@+id/bubbleCount"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="0"
+                  android:textColor="@color/white"
+                  android:textSize="11sp"
+                  android:textStyle="bold"/>
+          </LinearLayout>
+          '''
+
+          FILES["app/src/main/res/layout/activity_main.xml"] = '''
+          <?xml version="1.0" encoding="utf-8"?>
+          <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@drawable/bg_screen"
+              android:fillViewport="true">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="vertical"
+                  android:gravity="center_horizontal"
+                  android:paddingStart="20dp"
+                  android:paddingEnd="20dp"
+                  android:paddingTop="36dp"
+                  android:paddingBottom="24dp">
+
+                  <ImageView
+                      android:layout_width="80dp"
+                      android:layout_height="80dp"
+                      android:src="@drawable/ic_logo"/>
+
+                  <LinearLayout
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:orientation="horizontal"
+                      android:layout_marginTop="10dp">
+                      <TextView style="@style/LogoText" android:layout_width="wrap_content"
+                          android:layout_height="wrap_content" android:text="TikTok" android:textColor="@color/white"/>
+                      <TextView style="@style/LogoText" android:layout_width="wrap_content"
+                          android:layout_height="wrap_content" android:text="Tick" android:textColor="@color/pink"/>
+                  </LinearLayout>
+
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="4dp"
+                      android:text="@string/tagline"
+                      android:textColor="@color/muted"
+                      android:textSize="14sp"/>
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="horizontal"
+                      android:layout_marginTop="28dp">
+
+                      <LinearLayout
+                          android:id="@+id/cardFollow"
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:orientation="vertical"
+                          android:gravity="center"
+                          android:background="@drawable/sel_card_cyan"
+                          android:paddingTop="22dp"
+                          android:paddingBottom="20dp"
+                          android:clickable="true"
+                          android:focusable="true"
+                          android:layout_marginEnd="8dp">
+                          <ImageView android:layout_width="30dp" android:layout_height="30dp"
+                              android:src="@drawable/ic_follow"/>
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginTop="10dp" android:text="Auto Follow"
+                              android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginTop="3dp" android:text="Follow users automatically"
+                              android:textColor="@color/muted" android:textSize="11sp" android:gravity="center"/>
+                      </LinearLayout>
+
+                      <LinearLayout
+                          android:id="@+id/cardUnfollow"
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:orientation="vertical"
+                          android:gravity="center"
+                          android:background="@drawable/sel_card_pink"
+                          android:paddingTop="22dp"
+                          android:paddingBottom="20dp"
+                          android:clickable="true"
+                          android:focusable="true"
+                          android:layout_marginStart="8dp">
+                          <ImageView android:layout_width="30dp" android:layout_height="30dp"
+                              android:src="@drawable/ic_unfollow"/>
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginTop="10dp" android:text="Auto Unfollow"
+                              android:textColor="@color/white" android:textSize="16sp" android:textStyle="bold"/>
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginTop="3dp" android:text="Unfollow users automatically"
+                              android:textColor="@color/muted" android:textSize="11sp" android:gravity="center"/>
+                      </LinearLayout>
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="horizontal"
+                      android:layout_marginTop="18dp">
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:text="Speed" android:textColor="@color/muted" android:textSize="12sp"/>
+                      <TextView android:id="@+id/speedLabel"
+                          android:layout_width="0dp" android:layout_height="wrap_content"
+                          android:layout_weight="1" android:gravity="end"
+                          android:text="220 ms per action" android:textColor="@color/cyan" android:textSize="12sp"/>
+                  </LinearLayout>
+
+                  <SeekBar
+                      android:id="@+id/speed"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:max="100"
+                      android:progress="17"/>
+
+                  <TextView
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:text="Left = faster (risky) · Right = safer"
+                      android:textColor="@color/muted" android:textSize="11sp"/>
+
+                  <LinearLayout
+                      android:id="@+id/btnStart"
+                      android:layout_width="match_parent"
+                      android:layout_height="62dp"
+                      android:layout_marginTop="22dp"
+                      android:orientation="horizontal"
+                      android:gravity="center"
+                      android:background="@drawable/bg_start"
+                      android:clickable="true"
+                      android:focusable="true">
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:text="▶" android:textColor="@color/white" android:textSize="20sp"/>
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:layout_marginStart="12dp" android:text="Start"
+                          android:textColor="@color/white" android:textSize="22sp" android:textStyle="bold"/>
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="horizontal"
+                      android:background="@drawable/bg_pill"
+                      android:paddingTop="16dp"
+                      android:paddingBottom="16dp"
+                      android:layout_marginTop="24dp">
+
+                      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                          android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+                          <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                              android:src="@drawable/ic_shield"/>
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginTop="6dp" android:text="Safe &amp; Secure"
+                              android:textColor="@color/muted" android:textSize="10sp"/>
+                      </LinearLayout>
+
+                      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                          android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+                          <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                              android:src="@drawable/ic_bolt"/>
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginTop="6dp" android:text="Fast Performance"
+                              android:textColor="@color/muted" android:textSize="10sp"/>
+                      </LinearLayout>
+
+                      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                          android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+                          <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                              android:src="@drawable/ic_gear"/>
+                          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                              android:layout_marginTop="6dp" android:text="Easy to Use"
+                              android:textColor="@color/muted" android:textSize="10sp"/>
+                      </LinearLayout>
+                  </LinearLayout>
+
+              </LinearLayout>
+          </ScrollView>
+          '''
+
+          FILES["app/src/main/java/com/tiktoktick/MainActivity.kt"] = '''
+          package com.tiktoktick
+
+          import android.Manifest
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.view.View
+          import android.widget.SeekBar
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.app.ActivityCompat
+          import androidx.core.content.ContextCompat
+
+          class MainActivity : AppCompatActivity() {
+
+              private var mode = AutoService.MODE_FOLLOW
+              private var delay = 220L
+              private lateinit var cardFollow: View
+              private lateinit var cardUnfollow: View
+              private lateinit var speedLabel: TextView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  cardFollow = findViewById(R.id.cardFollow)
+                  cardUnfollow = findViewById(R.id.cardUnfollow)
+                  speedLabel = findViewById(R.id.speedLabel)
+
+                  cardFollow.setOnClickListener { select(AutoService.MODE_FOLLOW) }
+                  cardUnfollow.setOnClickListener { select(AutoService.MODE_UNFOLLOW) }
+                  select(AutoService.MODE_FOLLOW)
+
+                  findViewById<SeekBar>(R.id.speed).setOnSeekBarChangeListener(
+                      object : SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) {
+                              delay = (100 + p * 7).toLong()
+                              speedLabel.text = "$delay ms per action"
+                          }
+                          override fun onStartTrackingTouch(sb: SeekBar?) {}
+                          override fun onStopTrackingTouch(sb: SeekBar?) {}
+                      })
+
+                  findViewById<View>(R.id.btnStart).setOnClickListener { begin() }
+              }
+
+              private fun select(m: Int) {
+                  mode = m
+                  cardFollow.isSelected = m == AutoService.MODE_FOLLOW
+                  cardUnfollow.isSelected = m == AutoService.MODE_UNFOLLOW
+              }
+
+              private fun begin() {
+                  if (!accessibilityOn()) {
+                      Toast.makeText(this, "Turn on TikTokTick in Accessibility, then come back",
+                          Toast.LENGTH_LONG).show()
+                      startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                      return
+                  }
+                  if (!Settings.canDrawOverlays(this)) {
+                      Toast.makeText(this, "Allow 'Display over other apps' for TikTokTick",
+                          Toast.LENGTH_LONG).show()
+                      startActivity(
+                          Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                              Uri.parse("package:$packageName")))
+                      return
+                  }
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                      != PackageManager.PERMISSION_GRANTED) {
+                      ActivityCompat.requestPermissions(
+                          this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                  }
+
+                  ContextCompat.startForegroundService(
+                      this,
+                      Intent(this, BubbleService::class.java)
+                          .putExtra("mode", mode)
+                          .putExtra("delay", delay))
+
+                  Toast.makeText(this,
+                      "Bubble is up. Open TikTok, go to the list, then tap the bubble.",
+                      Toast.LENGTH_LONG).show()
+
+                  launchTikTok()
+                  moveTaskToBack(true)
+              }
+
+              private fun launchTikTok() {
+                  for (pkg in listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")) {
+                      val i = packageManager.getLaunchIntentForPackage(pkg)
+                      if (i != null) { startActivity(i); return }
+                  }
+              }
+
+              private fun accessibilityOn(): Boolean {
+                  val s = Settings.Secure.getString(
+                      contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+                  return s.contains("$packageName/${AutoService::class.java.name}")
+              }
+          }
+          '''
+
+          FILES["app/src/main/java/com/tiktoktick/AutoService.kt"] = '''
+          package com.tiktoktick
+
+          import android.accessibilityservice.AccessibilityService
+          import android.graphics.Rect
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.accessibility.AccessibilityNodeInfo
+
+          class AutoService : AccessibilityService() {
+
+              companion object {
+                  @Volatile var instance: AutoService? = null
+                  @Volatile var onUpdate: ((Int) -> Unit)? = null
+                  const val MODE_FOLLOW = 0
+                  const val MODE_UNFOLLOW = 1
+              }
+
+              private val handler = Handler(Looper.getMainLooper())
+              private var running = false
+              private var mode = MODE_FOLLOW
+              private var delay = 220L
+              private var count = 0
+              private var idle = 0
+              private var lastKey = ""
+              private var screenH = 2400
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  instance = this
+                  screenH = resources.displayMetrics.heightPixels
+              }
+
+              override fun onDestroy() {
+                  instance = null
+                  handler.removeCallbacksAndMessages(null)
+                  super.onDestroy()
+              }
+
+              override fun onInterrupt() {}
+
+              fun start(m: Int, d: Long) {
+                  if (running) return
+                  mode = m
+                  delay = d.coerceAtLeast(80)
+                  count = 0
+                  idle = 0
+                  lastKey = ""
+                  running = true
+                  onUpdate?.invoke(0)
+                  handler.postDelayed({ tick() }, 700)
+              }
+
+              fun stop() {
+                  running = false
+                  handler.removeCallbacksAndMessages(null)
+                  onUpdate?.invoke(count)
+              }
+
+              private fun tick() {
+                  if (!running) return
+                  val root = rootInActiveWindow
+                  if (root == null) {
+                      handler.postDelayed({ tick() }, delay)
+                      return
+                  }
+                  val target = findTarget(root)
+                  if (target == null) {
+                      idle++
+                      if (!scrollDown(root) && idle > 5) { stop(); return }
+                      handler.postDelayed({ tick() }, delay + 260)
+                      return
+                  }
+                  val r = Rect()
+                  target.getBoundsInScreen(r)
+                  val key = "${r.top}:${r.left}"
+                  if (key == lastKey) {
+                      idle++
+                      if (idle > 3) {
+                          lastKey = ""
+                          idle = 0
+                          scrollDown(root)
+                          handler.postDelayed({ tick() }, delay + 260)
+                          return
+                      }
+                  } else {
+                      lastKey = key
+                      idle = 0
+                  }
+
+                  val clickable = clickableOf(target)
+                  if (clickable != null && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                      count++
+                      onUpdate?.invoke(count)
+                      idle = 0
+                      if (mode == MODE_UNFOLLOW) {
+                          handler.postDelayed({ confirmUnfollow() }, 330)
+                          handler.postDelayed({ tick() }, delay + 430)
+                      } else {
+                          handler.postDelayed({ tick() }, delay)
+                      }
+                      return
+                  }
+                  idle++
+                  handler.postDelayed({ tick() }, delay)
+              }
+
+              private fun findTarget(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                  val want = if (mode == MODE_FOLLOW) "Follow" else "Following"
+                  val floor = screenH * 0.14f
+                  val queue = ArrayDeque<AccessibilityNodeInfo>()
+                  queue.add(root)
+                  var best: AccessibilityNodeInfo? = null
+                  var bestTop = Int.MAX_VALUE
+                  while (queue.isNotEmpty()) {
+                      val n = queue.removeFirst()
+                      val label = n.text?.toString() ?: n.contentDescription?.toString()
+                      if (label == want) {
+                          val r = Rect()
+                          n.getBoundsInScreen(r)
+                          if (r.top > floor && r.top < bestTop && r.width() > 40 && r.height() > 20) {
+                              bestTop = r.top
+                              best = n
+                          }
+                      }
+                      for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+                  }
+                  return best
+              }
+
+              private fun confirmUnfollow() {
+                  for (w in windows) {
+                      val root = w.root ?: continue
+                      val node = findByText(root, "Unfollow") ?: continue
+                      (clickableOf(node) ?: node)
+                          .performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                      return
+                  }
+              }
+
+              private fun findByText(root: AccessibilityNodeInfo, text: String): AccessibilityNodeInfo? {
+                  val queue = ArrayDeque<AccessibilityNodeInfo>()
+                  queue.add(root)
+                  while (queue.isNotEmpty()) {
+                      val n = queue.removeFirst()
+                      if (n.text?.toString() == text || n.contentDescription?.toString() == text) return n
+                      for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+                  }
+                  return null
+              }
+
+              private fun clickableOf(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                  var cur: AccessibilityNodeInfo? = n
+                  var depth = 0
+                  while (cur != null && depth < 5) {
+                      if (cur.isClickable) return cur
+                      cur = cur.parent
+                      depth++
+                  }
+                  return null
+              }
+
+              private fun scrollDown(root: AccessibilityNodeInfo): Boolean {
+                  val queue = ArrayDeque<AccessibilityNodeInfo>()
+                  queue.add(root)
+                  while (queue.isNotEmpty()) {
+                      val n = queue.removeFirst()
+                      if (n.isScrollable) {
+                          lastKey = ""
+                          return n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                      }
+                      for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+                  }
+                  return false
+              }
+          }
+          '''
+
+          FILES["app/src/main/java/com/tiktoktick/BubbleService.kt"] = '''
+          package com.tiktoktick
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.Service
+          import android.content.Intent
+          import android.graphics.PixelFormat
+          import android.os.IBinder
+          import android.view.Gravity
+          import android.view.LayoutInflater
+          import android.view.MotionEvent
+          import android.view.View
+          import android.view.WindowManager
+          import android.widget.TextView
+          import androidx.core.app.NotificationCompat
+
+          class BubbleService : Service() {
+
+              private lateinit var wm: WindowManager
+              private var view: View? = null
+              private var params: WindowManager.LayoutParams? = null
+              private var icon: TextView? = null
+              private var counter: TextView? = null
+              private var running = false
+              private var mode = AutoService.MODE_FOLLOW
+              private var delay = 220L
+
+              override fun onCreate() {
+                  super.onCreate()
+                  wm = getSystemService(WINDOW_SERVICE) as WindowManager
+                  val ch = NotificationChannel("tick", "TikTokTick", NotificationManager.IMPORTANCE_LOW)
+                  (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                      .createNotificationChannel(ch)
+                  startForeground(1, NotificationCompat.Builder(this, "tick")
+                      .setContentTitle("TikTokTick")
+                      .setContentText("Bubble is active")
+                      .setSmallIcon(R.drawable.ic_logo)
+                      .build())
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  mode = intent?.getIntExtra("mode", AutoService.MODE_FOLLOW) ?: AutoService.MODE_FOLLOW
+                  delay = intent?.getLongExtra("delay", 220L) ?: 220L
+                  if (view == null) showBubble()
+                  return START_STICKY
+              }
+
+              private fun showBubble() {
+                  val v = LayoutInflater.from(this).inflate(R.layout.view_bubble, null)
+                  icon = v.findViewById(R.id.bubbleIcon)
+                  counter = v.findViewById(R.id.bubbleCount)
+
+                  val p = WindowManager.LayoutParams(
+                      WindowManager.LayoutParams.WRAP_CONTENT,
+                      WindowManager.LayoutParams.WRAP_CONTENT,
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      PixelFormat.TRANSLUCENT)
+                  p.gravity = Gravity.TOP or Gravity.START
+                  p.x = 24
+                  p.y = 420
+
+                  var downX = 0f
+                  var downY = 0f
+                  var startX = 0
+                  var startY = 0
+                  var dragged = false
+                  var downAt = 0L
+
+                  v.setOnTouchListener { _, e ->
+                      when (e.action) {
+                          MotionEvent.ACTION_DOWN -> {
+                              downX = e.rawX; downY = e.rawY
+                              startX = p.x; startY = p.y
+                              dragged = false
+                              downAt = System.currentTimeMillis()
+                              true
+                          }
+                          MotionEvent.ACTION_MOVE -> {
+                              val dx = e.rawX - downX
+                              val dy = e.rawY - downY
+                              if (Math.abs(dx) > 12 || Math.abs(dy) > 12) dragged = true
+                              p.x = startX + dx.toInt()
+                              p.y = startY + dy.toInt()
+                              wm.updateViewLayout(v, p)
+                              true
+                          }
+                          MotionEvent.ACTION_UP -> {
+                              if (!dragged && System.currentTimeMillis() - downAt < 350) toggle()
+                              true
+                          }
+                          else -> false
+                      }
+                  }
+
+                  view = v
+                  params = p
+                  wm.addView(v, p)
+
+                  AutoService.onUpdate = { c ->
+                      v.post { counter?.text = c.toString() }
+                  }
+              }
+
+              private fun toggle() {
+                  val svc = AutoService.instance
+                  if (svc == null) {
+                      counter?.text = "off"
+                      return
+                  }
+                  if (!running) {
+                      running = true
+                      icon?.text = "■"
+                      svc.start(mode, delay)
+                  } else {
+                      running = false
+                      icon?.text = "▶"
+                      svc.stop()
+                  }
+              }
+
+              override fun onDestroy() {
+                  AutoService.onUpdate = null
+                  AutoService.instance?.stop()
+                  view?.let { runCatching { wm.removeView(it) } }
+                  view = null
+                  super.onDestroy()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+          }
+          '''
+
+          FILES["README.md"] = '''
+          # TikTokTick
+
+          Floating bubble that taps Follow / Following buttons in TikTok for you.
+
+          ## Install
+
+          Download the APK from the latest Actions run, copy it to your phone, install it
+          (allow "Install unknown apps").
+
+          ## Set it up once
+
+          1. Open TikTokTick, press **Start**, enable **TikTokTick** in Accessibility.
+          2. Press **Start** again, allow **Display over other apps**.
+
+          ## Use it
+
+          **Follow:** open a profile, tap **Followers**, press Start, tap the bubble.
+
+          **Unfollow:** open your profile, tap **Following**, press Start, tap the bubble.
+          It closes the "Unfollow?" popup itself.
+
+          Tap the bubble to stop. Drag it anywhere.
+
+          ## Notes
+
+          - Screen must stay on and TikTok in front.
+          - Start with the list at the top.
+          - 100-150 ms is very fast but can skip rows; 250-400 ms is safe.
+          - TikTok caps follows around 200/hour.
+          '''
+
+          for path, content in FILES.items():
+              d = os.path.dirname(path)
+              if d:
+                  os.makedirs(d, exist_ok=True)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(content.lstrip("\n"))
+
+          print("wrote " + str(len(FILES)) + " files")
+          PY
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TikTokTick-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Save source to repo
+        run: |
+          git config user.name "TikTokTick Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Generate TikTokTick source"
+          git push
