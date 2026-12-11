@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TikTokTick</string>
+    <string name="tagline">Automate Your TikTok Activity</string>
+    <string name="accessibility_desc">Lets TikTokTick tap Follow and Following buttons inside TikTok for you.</string>
+</resources>
