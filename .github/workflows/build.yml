@@ -81,8 +81,8 @@ jobs:
                   applicationId = "com.tiktoktick"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 3
-                  versionName = "3.0"
+                  versionCode = 4
+                  versionName = "4.0"
               }
 
               buildTypes {
@@ -309,23 +309,6 @@ jobs:
           </shape>
           '''
 
-          FILES["app/src/main/res/drawable/bg_ibtn_on.xml"] = '''
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android">
-              <solid android:color="#0F2A33"/>
-              <corners android:radius="14dp"/>
-              <stroke android:width="1.5dp" android:color="@color/cyan"/>
-          </shape>
-          '''
-
-          FILES["app/src/main/res/drawable/sel_ibtn.xml"] = '''
-          <?xml version="1.0" encoding="utf-8"?>
-          <selector xmlns:android="http://schemas.android.com/apk/res/android">
-              <item android:state_selected="true" android:drawable="@drawable/bg_ibtn_on"/>
-              <item android:drawable="@drawable/bg_ibtn"/>
-          </selector>
-          '''
-
           FILES["app/src/main/res/drawable/bg_drag.xml"] = '''
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android">
@@ -431,13 +414,13 @@ jobs:
           FILES["app/src/main/res/layout/view_bubble.xml"] = '''
           <?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:layout_width="60dp"
+              android:layout_width="58dp"
               android:layout_height="wrap_content"
               android:orientation="vertical"
               android:gravity="center_horizontal"
               android:background="@drawable/bg_panel"
-              android:paddingStart="7dp"
-              android:paddingEnd="7dp"
+              android:paddingStart="6dp"
+              android:paddingEnd="6dp"
               android:paddingTop="8dp"
               android:paddingBottom="9dp">
 
@@ -455,7 +438,7 @@ jobs:
                   android:id="@+id/statusDot"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
-                  android:layout_marginTop="7dp"
+                  android:layout_marginTop="8dp"
                   android:text="●"
                   android:textColor="@color/muted"
                   android:textSize="9sp"/>
@@ -470,33 +453,10 @@ jobs:
                   android:textStyle="bold"/>
 
               <TextView
-                  android:id="@+id/btnMode"
-                  android:layout_width="46dp"
-                  android:layout_height="40dp"
-                  android:layout_marginTop="7dp"
-                  android:gravity="center"
-                  android:background="@drawable/sel_ibtn"
-                  android:text="F"
-                  android:textColor="@color/white"
-                  android:textSize="13sp"
-                  android:textStyle="bold"/>
-
-              <TextView
-                  android:id="@+id/btnStart"
-                  android:layout_width="46dp"
-                  android:layout_height="46dp"
-                  android:layout_marginTop="6dp"
-                  android:gravity="center"
-                  android:background="@drawable/bg_ibtn_accent"
-                  android:text="▶"
-                  android:textColor="@color/white"
-                  android:textSize="17sp"/>
-
-              <TextView
                   android:id="@+id/btnPause"
                   android:layout_width="46dp"
                   android:layout_height="46dp"
-                  android:layout_marginTop="6dp"
+                  android:layout_marginTop="8dp"
                   android:gravity="center"
                   android:background="@drawable/bg_ibtn"
                   android:text="❚❚"
@@ -509,32 +469,10 @@ jobs:
                   android:layout_height="46dp"
                   android:layout_marginTop="6dp"
                   android:gravity="center"
-                  android:background="@drawable/bg_ibtn"
-                  android:text="▶▶"
+                  android:background="@drawable/bg_ibtn_accent"
+                  android:text="▶"
                   android:textColor="@color/white"
-                  android:textSize="12sp"/>
-
-              <TextView
-                  android:id="@+id/btnRestart"
-                  android:layout_width="46dp"
-                  android:layout_height="46dp"
-                  android:layout_marginTop="6dp"
-                  android:gravity="center"
-                  android:background="@drawable/bg_ibtn"
-                  android:text="↻"
-                  android:textColor="@color/white"
-                  android:textSize="18sp"/>
-
-              <TextView
-                  android:id="@+id/btnMin"
-                  android:layout_width="46dp"
-                  android:layout_height="46dp"
-                  android:layout_marginTop="6dp"
-                  android:gravity="center"
-                  android:background="@drawable/bg_ibtn"
-                  android:text="▾"
-                  android:textColor="@color/white"
-                  android:textSize="16sp"/>
+                  android:textSize="17sp"/>
 
               <TextView
                   android:id="@+id/btnClose"
@@ -654,7 +592,7 @@ jobs:
                       <TextView android:id="@+id/speedLabel"
                           android:layout_width="0dp" android:layout_height="wrap_content"
                           android:layout_weight="1" android:gravity="end"
-                          android:text="140 ms per tap" android:textColor="@color/cyan" android:textSize="12sp"/>
+                          android:text="110 ms per tap" android:textColor="@color/cyan" android:textSize="12sp"/>
                   </LinearLayout>
 
                   <SeekBar
@@ -662,12 +600,12 @@ jobs:
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
                       android:max="100"
-                      android:progress="3"/>
+                      android:progress="2"/>
 
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:text="70 ms (≈14/sec)  ·  3000 ms (slowest)"
+                      android:text="70 ms (≈14 per second)  ·  3000 ms (slowest)"
                       android:textColor="@color/muted" android:textSize="11sp"/>
 
                   <LinearLayout
@@ -749,7 +687,7 @@ jobs:
           class MainActivity : AppCompatActivity() {
 
               private var mode = AutoService.MODE_FOLLOW
-              private var delay = 140L
+              private var delay = 110L
               private lateinit var cardFollow: View
               private lateinit var cardUnfollow: View
               private lateinit var speedLabel: TextView
@@ -814,7 +752,7 @@ jobs:
                           .putExtra("delay", delay))
 
                   Toast.makeText(this,
-                      "Panel is up. Open TikTok or TikTok Lite, open a profile, tap Followers.",
+                      "Panel is up. Open the profile, tap Followers, and it starts on its own.",
                       Toast.LENGTH_LONG).show()
 
                   moveTaskToBack(true)
@@ -852,7 +790,7 @@ jobs:
                   const val STATE_PAUSED = 2
                   const val STATE_DONE = 3
 
-                  private const val MAX_STROKES = 8
+                  private const val MAX_TAPS = 10
                   private val SUGGESTED = arrayOf(
                       "Suggested", "Suggested accounts", "Suggested for you",
                       "You may know", "Others you may know", "Suggested users"
@@ -862,15 +800,15 @@ jobs:
               private val handler = Handler(Looper.getMainLooper())
               private var state = STATE_IDLE
               private var mode = MODE_FOLLOW
-              private var tapGap = 140L
+              private var tapGap = 110L
               private var count = 0
               private var emptyRounds = 0
               private var stuck = 0
               private var lastFirstKey = ""
+              private var sawSuggested = false
               private var screenH = 2400
               private var armed = false
               private var lastProbe = 0L
-              private var topScrolls = 0
 
               override fun onServiceConnected() {
                   super.onServiceConnected()
@@ -889,7 +827,7 @@ jobs:
               override fun onAccessibilityEvent(event: AccessibilityEvent?) {
                   if (!armed || state != STATE_IDLE) return
                   val now = System.currentTimeMillis()
-                  if (now - lastProbe < 600) return
+                  if (now - lastProbe < 500) return
                   lastProbe = now
                   val root = rootInActiveWindow ?: return
                   if (collectTargets(root).size >= 2) {
@@ -900,7 +838,7 @@ jobs:
 
               fun configure(m: Int, d: Long) {
                   mode = m
-                  tapGap = d.coerceIn(70L, 5000L)
+                  tapGap = d.coerceIn(60L, 5000L)
               }
 
               fun arm() {
@@ -916,9 +854,10 @@ jobs:
                   emptyRounds = 0
                   stuck = 0
                   lastFirstKey = ""
+                  sawSuggested = false
                   state = STATE_RUNNING
                   emit()
-                  handler.postDelayed({ cycle() }, 500)
+                  handler.postDelayed({ cycle() }, 450)
               }
 
               fun pause() {
@@ -929,22 +868,14 @@ jobs:
               }
 
               fun resume() {
-                  if (state != STATE_PAUSED) return
-                  state = STATE_RUNNING
-                  emit()
-                  handler.postDelayed({ cycle() }, 300)
-              }
-
-              fun restart() {
-                  handler.removeCallbacksAndMessages(null)
-                  count = 0
-                  emptyRounds = 0
-                  stuck = 0
-                  lastFirstKey = ""
-                  state = STATE_RUNNING
-                  emit()
-                  topScrolls = 90
-                  handler.post(scrollTopStep)
+                  if (state == STATE_RUNNING) return
+                  if (state == STATE_PAUSED) {
+                      state = STATE_RUNNING
+                      emit()
+                      handler.postDelayed({ cycle() }, 250)
+                  } else {
+                      start()
+                  }
               }
 
               fun stopAll() {
@@ -958,46 +889,34 @@ jobs:
                   onState?.invoke(state, count)
               }
 
-              private val scrollTopStep = object : Runnable {
-                  override fun run() {
-                      if (state != STATE_RUNNING) return
-                      val root = rootInActiveWindow
-                      if (root == null || topScrolls <= 0 || !scrollUp(root)) {
-                          handler.postDelayed({ cycle() }, 300)
-                          return
-                      }
-                      topScrolls--
-                      handler.postDelayed(this, 70)
-                  }
-              }
-
               private fun cycle() {
                   if (state != STATE_RUNNING) return
                   val root = rootInActiveWindow
                   if (root == null) {
-                      handler.postDelayed({ cycle() }, 200)
+                      handler.postDelayed({ cycle() }, 180)
                       return
                   }
 
                   val all = collectTargets(root)
                   val boundary = suggestedY(root)
+                  if (boundary > 0) sawSuggested = true
+
                   val targets =
                       if (boundary > 0) all.filter { it.second.top < boundary } else all
 
-                  if (boundary > 0 && targets.isEmpty()) {
-                      state = STATE_DONE
-                      emit()
-                      return
-                  }
-
                   if (targets.isEmpty()) {
                       emptyRounds++
-                      if (!scrollDown(root) && emptyRounds > 2) {
+                      val finished = if (sawSuggested && boundary < 0) {
+                          emptyRounds > 2 || !scrollDown(root)
+                      } else {
+                          !scrollDown(root) && emptyRounds > 2
+                      }
+                      if (finished) {
                           state = STATE_DONE
                           emit()
                           return
                       }
-                      handler.postDelayed({ cycle() }, 300)
+                      handler.postDelayed({ cycle() }, 280)
                       return
                   }
                   emptyRounds = 0
@@ -1009,7 +928,7 @@ jobs:
                       stuck = 0
                       lastFirstKey = ""
                       scrollDown(root)
-                      handler.postDelayed({ cycle() }, 320)
+                      handler.postDelayed({ cycle() }, 300)
                       return
                   }
 
@@ -1022,7 +941,7 @@ jobs:
 
               private fun tapBatch(targets: List<Pair<AccessibilityNodeInfo, Rect>>) {
                   if (state != STATE_RUNNING) return
-                  val chunk = targets.take(MAX_STROKES)
+                  val chunk = targets.take(MAX_TAPS)
                   if (chunk.isEmpty()) return
 
                   val builder = GestureDescription.Builder()
@@ -1032,14 +951,14 @@ jobs:
                       val path = Path()
                       path.moveTo(r.exactCenterX(), r.exactCenterY())
                       builder.addStroke(
-                          GestureDescription.StrokeDescription(path, offset, 26)
+                          GestureDescription.StrokeDescription(path, offset, 24)
                       )
                       offset += tapGap
                   }
                   dispatchGesture(builder.build(), null, null)
                   count += chunk.size
                   emit()
-                  handler.postDelayed({ cycle() }, offset + 220)
+                  handler.postDelayed({ cycle() }, offset + 180)
               }
 
               private fun unfollowStep(targets: List<Pair<AccessibilityNodeInfo, Rect>>, i: Int) {
@@ -1055,21 +974,21 @@ jobs:
                       emit()
                       waitForDialog(0) { unfollowStep(targets, i + 1) }
                   } else {
-                      handler.postDelayed({ unfollowStep(targets, i + 1) }, 50)
+                      handler.postDelayed({ unfollowStep(targets, i + 1) }, 40)
                   }
               }
 
               private fun waitForDialog(tries: Int, next: () -> Unit) {
                   if (state != STATE_RUNNING) return
                   if (tries > 12) {
-                      handler.postDelayed(next, 60)
+                      handler.postDelayed(next, 50)
                       return
                   }
                   if (confirmUnfollow()) {
-                      handler.postDelayed(next, tapGap.coerceAtMost(120))
+                      handler.postDelayed(next, tapGap.coerceAtMost(110))
                       return
                   }
-                  handler.postDelayed({ waitForDialog(tries + 1, next) }, 40)
+                  handler.postDelayed({ waitForDialog(tries + 1, next) }, 35)
               }
 
               private fun collectTargets(root: AccessibilityNodeInfo):
@@ -1159,19 +1078,6 @@ jobs:
                   return swipe(false)
               }
 
-              private fun scrollUp(root: AccessibilityNodeInfo): Boolean {
-                  val queue = ArrayDeque<AccessibilityNodeInfo>()
-                  queue.add(root)
-                  while (queue.isNotEmpty()) {
-                      val n = queue.removeFirst()
-                      if (n.isScrollable) {
-                          if (n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true
-                      }
-                      for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
-                  }
-                  return swipe(true)
-              }
-
               private fun swipe(up: Boolean): Boolean {
                   val dm = resources.displayMetrics
                   val w = dm.widthPixels.toFloat()
@@ -1182,7 +1088,7 @@ jobs:
                   path.moveTo(w / 2f, from)
                   path.lineTo(w / 2f, to)
                   val gesture = GestureDescription.Builder()
-                      .addStroke(GestureDescription.StrokeDescription(path, 0, 190))
+                      .addStroke(GestureDescription.StrokeDescription(path, 0, 180))
                       .build()
                   return dispatchGesture(gesture, null, null)
               }
@@ -1213,11 +1119,8 @@ jobs:
               private var view: View? = null
               private var statusDot: TextView? = null
               private var countText: TextView? = null
-              private var modeButton: TextView? = null
-              private var collapse: List<View> = emptyList()
-              private var expanded = true
               private var mode = AutoService.MODE_FOLLOW
-              private var delay = 140L
+              private var delay = 110L
 
               override fun onCreate() {
                   super.onCreate()
@@ -1236,7 +1139,7 @@ jobs:
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
                   mode = intent?.getIntExtra("mode", AutoService.MODE_FOLLOW)
                       ?: AutoService.MODE_FOLLOW
-                  delay = intent?.getLongExtra("delay", 140L) ?: 140L
+                  delay = intent?.getLongExtra("delay", 110L) ?: 110L
                   if (view == null) showPanel()
                   return START_STICKY
               }
@@ -1245,17 +1148,6 @@ jobs:
                   val v = LayoutInflater.from(this).inflate(R.layout.view_bubble, null)
                   statusDot = v.findViewById(R.id.statusDot)
                   countText = v.findViewById(R.id.countText)
-                  modeButton = v.findViewById(R.id.btnMode)
-
-                  collapse = listOf(
-                      v.findViewById(R.id.btnMode),
-                      v.findViewById(R.id.btnStart),
-                      v.findViewById(R.id.btnPause),
-                      v.findViewById(R.id.btnResume),
-                      v.findViewById(R.id.btnRestart),
-                      v.findViewById(R.id.btnMin),
-                      v.findViewById(R.id.btnClose)
-                  )
 
                   val p = WindowManager.LayoutParams(
                       WindowManager.LayoutParams.WRAP_CONTENT,
@@ -1265,29 +1157,17 @@ jobs:
                       PixelFormat.TRANSLUCENT)
                   p.gravity = Gravity.TOP or Gravity.START
                   p.x = 10
-                  p.y = 300
+                  p.y = 320
 
                   attachDrag(v.findViewById(R.id.dragger), v, p)
 
-                  v.findViewById<View>(R.id.btnMin).setOnClickListener { setExpanded(false) }
-                  v.findViewById<View>(R.id.btnClose).setOnClickListener { shutdown() }
-
-                  v.findViewById<View>(R.id.btnStart).setOnClickListener {
-                      val svc = AutoService.instance ?: return@setOnClickListener
-                      svc.configure(mode, delay)
-                      svc.start()
-                  }
                   v.findViewById<View>(R.id.btnPause).setOnClickListener {
                       AutoService.instance?.pause()
                   }
                   v.findViewById<View>(R.id.btnResume).setOnClickListener {
                       AutoService.instance?.resume()
                   }
-                  v.findViewById<View>(R.id.btnRestart).setOnClickListener {
-                      AutoService.instance?.restart()
-                  }
-                  modeButton?.setOnClickListener { setMode(1 - mode) }
-                  setMode(mode)
+                  v.findViewById<View>(R.id.btnClose).setOnClickListener { shutdown() }
 
                   view = v
                   wm.addView(v, p)
@@ -1298,18 +1178,6 @@ jobs:
                   svc?.configure(mode, delay)
                   svc?.arm()
                   render(AutoService.STATE_IDLE, 0)
-              }
-
-              private fun setMode(m: Int) {
-                  mode = m
-                  modeButton?.text = if (m == AutoService.MODE_FOLLOW) "F" else "U"
-                  modeButton?.isSelected = true
-                  AutoService.instance?.configure(mode, delay)
-              }
-
-              private fun setExpanded(open: Boolean) {
-                  expanded = open
-                  for (b in collapse) b.visibility = if (open) View.VISIBLE else View.GONE
               }
 
               private fun render(st: Int, c: Int) {
@@ -1328,8 +1196,6 @@ jobs:
                   var downY = 0f
                   var startX = 0
                   var startY = 0
-                  var dragged = false
-                  var downAt = 0L
 
                   handle.setOnTouchListener { _, e ->
                       when (e.action) {
@@ -1338,23 +1204,12 @@ jobs:
                               downY = e.rawY
                               startX = p.x
                               startY = p.y
-                              dragged = false
-                              downAt = System.currentTimeMillis()
                               true
                           }
                           MotionEvent.ACTION_MOVE -> {
-                              val dx = e.rawX - downX
-                              val dy = e.rawY - downY
-                              if (Math.abs(dx) > 10 || Math.abs(dy) > 10) dragged = true
-                              p.x = startX + dx.toInt()
-                              p.y = startY + dy.toInt()
+                              p.x = startX + (e.rawX - downX).toInt()
+                              p.y = startY + (e.rawY - downY).toInt()
                               runCatching { wm.updateViewLayout(root, p) }
-                              true
-                          }
-                          MotionEvent.ACTION_UP -> {
-                              if (!dragged && System.currentTimeMillis() - downAt < 350) {
-                                  setExpanded(!expanded)
-                              }
                               true
                           }
                           else -> false
@@ -1396,22 +1251,20 @@ jobs:
 
           ## Use it
 
-          Follow: open a profile, tap Followers, press the Start button (the arrow) in the panel.
+          Follow: pick Auto Follow, press Show panel, open the profile, open Followers.
+          Every visible Follow button is tapped within a second, then the list scrolls
+          and it carries on down the whole list.
 
-          Unfollow: open your profile, tap Following, switch the panel to U, press Start.
-          It closes the "Unfollow?" popup itself.
+          Unfollow: pick Auto Unfollow, press Show panel, open your own Following list.
+          It closes the "Unfollow?" popup itself before moving to the next one.
 
-          Suggested accounts are skipped automatically, so only the profile's real
-          followers get followed.
+          Suggested accounts at the bottom are skipped.
 
-          Panel buttons top to bottom: dragger, F/U mode, Start, Pause, Resume,
-          Start over, Minimize, Close.
+          Panel: dragger on top, counter, Pause, Resume, Close.
 
           ## Notes
 
           - Screen must stay on and TikTok in front.
-          - Taps run in batches: all visible buttons get tapped in about a second,
-            then the list scrolls and it repeats.
           - Delay slider: 70 ms is fastest, 3000 ms is slowest.
           - TikTok caps follows around 200/hour.
           '''
