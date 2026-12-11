@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat
 class MainActivity : AppCompatActivity() {
 
     private var mode = AutoService.MODE_FOLLOW
-    private var delay = 200L
+    private var delay = 140L
     private lateinit var cardFollow: View
     private lateinit var cardUnfollow: View
     private lateinit var speedLabel: TextView
@@ -38,8 +38,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar>(R.id.speed).setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) {
-                    delay = (50 + p * 29.5).toLong()
-                    speedLabel.text = delay.toString() + " ms per action"
+                    delay = (70 + p * 29.3).toLong()
+                    speedLabel.text = delay.toString() + " ms per tap"
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {}
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 .putExtra("delay", delay))
 
         Toast.makeText(this,
-            "Panel is up. Open TikTok or TikTok Lite, go to the list.",
+            "Panel is up. Open TikTok or TikTok Lite, open a profile, tap Followers.",
             Toast.LENGTH_LONG).show()
 
         moveTaskToBack(true)

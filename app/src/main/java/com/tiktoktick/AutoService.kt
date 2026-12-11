@@ -20,15 +20,22 @@ class AutoService : AccessibilityService() {
         const val STATE_RUNNING = 1
         const val STATE_PAUSED = 2
         const val STATE_DONE = 3
+
+        private const val MAX_STROKES = 8
+        private val SUGGESTED = arrayOf(
+            "Suggested", "Suggested accounts", "Suggested for you",
+            "You may know", "Others you may know", "Suggested users"
+        )
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private var state = STATE_IDLE
     private var mode = MODE_FOLLOW
-    private var delay = 200L
+    private var tapGap = 140L
     private var count = 0
-    private var idle = 0
-    private var lastKey = ""
+    private var emptyRounds = 0
+    private var stuck = 0
+    private var lastFirstKey = ""
     private var screenH = 2400
     private var armed = false
     private var lastProbe = 0L
@@ -54,7 +61,7 @@ class AutoService : AccessibilityService() {
         if (now - lastProbe < 600) return
         lastProbe = now
         val root = rootInActiveWindow ?: return
-        if (findTarget(root) != null) {
+        if (collectTargets(root).size >= 2) {
             armed = false
             start()
         }
@@ -62,7 +69,7 @@ class AutoService : AccessibilityService() {
 
     fun configure(m: Int, d: Long) {
         mode = m
-        delay = d.coerceIn(50L, 5000L)
+        tapGap = d.coerceIn(70L, 5000L)
     }
 
     fun arm() {
@@ -75,11 +82,12 @@ class AutoService : AccessibilityService() {
         armed = false
         handler.removeCallbacksAndMessages(null)
         count = 0
-        idle = 0
-        lastKey = ""
+        emptyRounds = 0
+        stuck = 0
+        lastFirstKey = ""
         state = STATE_RUNNING
         emit()
-        handler.postDelayed({ tick() }, 700)
+        handler.postDelayed({ cycle() }, 500)
     }
 
     fun pause() {
@@ -93,17 +101,18 @@ class AutoService : AccessibilityService() {
         if (state != STATE_PAUSED) return
         state = STATE_RUNNING
         emit()
-        handler.postDelayed({ tick() }, 400)
+        handler.postDelayed({ cycle() }, 300)
     }
 
     fun restart() {
         handler.removeCallbacksAndMessages(null)
         count = 0
-        idle = 0
-        lastKey = ""
+        emptyRounds = 0
+        stuck = 0
+        lastFirstKey = ""
         state = STATE_RUNNING
         emit()
-        topScrolls = 80
+        topScrolls = 90
         handler.post(scrollTopStep)
     }
 
@@ -123,97 +132,163 @@ class AutoService : AccessibilityService() {
             if (state != STATE_RUNNING) return
             val root = rootInActiveWindow
             if (root == null || topScrolls <= 0 || !scrollUp(root)) {
-                handler.postDelayed({ tick() }, 450)
+                handler.postDelayed({ cycle() }, 300)
                 return
             }
             topScrolls--
-            handler.postDelayed(this, 90)
+            handler.postDelayed(this, 70)
         }
     }
 
-    private fun tick() {
+    private fun cycle() {
         if (state != STATE_RUNNING) return
         val root = rootInActiveWindow
         if (root == null) {
-            handler.postDelayed({ tick() }, delay)
+            handler.postDelayed({ cycle() }, 200)
             return
-        }
-        val target = findTarget(root)
-        if (target == null) {
-            idle++
-            if (!scrollDown(root)) {
-                if (idle > 6) { state = STATE_DONE; emit(); return }
-            }
-            handler.postDelayed({ tick() }, delay + 280)
-            return
-        }
-        val r = Rect()
-        target.getBoundsInScreen(r)
-        val key = r.top.toString() + ":" + r.left.toString()
-        if (key == lastKey) {
-            idle++
-            if (idle > 3) {
-                lastKey = ""
-                idle = 0
-                scrollDown(root)
-                handler.postDelayed({ tick() }, delay + 280)
-                return
-            }
-        } else {
-            lastKey = key
-            idle = 0
         }
 
-        val clickable = clickableOf(target)
+        val all = collectTargets(root)
+        val boundary = suggestedY(root)
+        val targets =
+            if (boundary > 0) all.filter { it.second.top < boundary } else all
+
+        if (boundary > 0 && targets.isEmpty()) {
+            state = STATE_DONE
+            emit()
+            return
+        }
+
+        if (targets.isEmpty()) {
+            emptyRounds++
+            if (!scrollDown(root) && emptyRounds > 2) {
+                state = STATE_DONE
+                emit()
+                return
+            }
+            handler.postDelayed({ cycle() }, 300)
+            return
+        }
+        emptyRounds = 0
+
+        val firstKey = targets.first().second.top.toString()
+        if (firstKey == lastFirstKey) stuck++ else stuck = 0
+        lastFirstKey = firstKey
+        if (stuck >= 3) {
+            stuck = 0
+            lastFirstKey = ""
+            scrollDown(root)
+            handler.postDelayed({ cycle() }, 320)
+            return
+        }
+
+        if (mode == MODE_UNFOLLOW) {
+            unfollowStep(targets, 0)
+        } else {
+            tapBatch(targets)
+        }
+    }
+
+    private fun tapBatch(targets: List<Pair<AccessibilityNodeInfo, Rect>>) {
+        if (state != STATE_RUNNING) return
+        val chunk = targets.take(MAX_STROKES)
+        if (chunk.isEmpty()) return
+
+        val builder = GestureDescription.Builder()
+        var offset = 0L
+        for (item in chunk) {
+            val r = item.second
+            val path = Path()
+            path.moveTo(r.exactCenterX(), r.exactCenterY())
+            builder.addStroke(
+                GestureDescription.StrokeDescription(path, offset, 26)
+            )
+            offset += tapGap
+        }
+        dispatchGesture(builder.build(), null, null)
+        count += chunk.size
+        emit()
+        handler.postDelayed({ cycle() }, offset + 220)
+    }
+
+    private fun unfollowStep(targets: List<Pair<AccessibilityNodeInfo, Rect>>, i: Int) {
+        if (state != STATE_RUNNING) return
+        if (i >= targets.size) {
+            cycle()
+            return
+        }
+        val clickable = clickableOf(targets[i].first)
         if (clickable != null &&
             clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             count++
-            onState?.invoke(state, count)
-            idle = 0
-            if (mode == MODE_UNFOLLOW) {
-                handler.postDelayed({ confirmUnfollow() }, 300)
-                handler.postDelayed({ tick() }, delay + 400)
-            } else {
-                handler.postDelayed({ tick() }, delay)
-            }
-            return
+            emit()
+            waitForDialog(0) { unfollowStep(targets, i + 1) }
+        } else {
+            handler.postDelayed({ unfollowStep(targets, i + 1) }, 50)
         }
-        idle++
-        handler.postDelayed({ tick() }, delay)
     }
 
-    private fun findTarget(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    private fun waitForDialog(tries: Int, next: () -> Unit) {
+        if (state != STATE_RUNNING) return
+        if (tries > 12) {
+            handler.postDelayed(next, 60)
+            return
+        }
+        if (confirmUnfollow()) {
+            handler.postDelayed(next, tapGap.coerceAtMost(120))
+            return
+        }
+        handler.postDelayed({ waitForDialog(tries + 1, next) }, 40)
+    }
+
+    private fun collectTargets(root: AccessibilityNodeInfo):
+            List<Pair<AccessibilityNodeInfo, Rect>> {
         val want = if (mode == MODE_FOLLOW) "Follow" else "Following"
         val floor = screenH * 0.14f
+        val found = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
-        var best: AccessibilityNodeInfo? = null
-        var bestTop = Int.MAX_VALUE
         while (queue.isNotEmpty()) {
             val n = queue.removeFirst()
             val label = n.text?.toString() ?: n.contentDescription?.toString()
             if (label == want) {
                 val r = Rect()
                 n.getBoundsInScreen(r)
-                if (r.top > floor && r.top < bestTop &&
-                    r.width() > 40 && r.height() > 20) {
-                    bestTop = r.top
-                    best = n
+                if (r.top > floor && r.width() > 40 && r.height() > 20) {
+                    found.add(Pair(n, r))
                 }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        found.sortBy { it.second.top }
+        return found
+    }
+
+    private fun suggestedY(root: AccessibilityNodeInfo): Int {
+        var best = -1
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val n = queue.removeFirst()
+            val label = n.text?.toString()
+            if (label != null && SUGGESTED.any { it.equals(label, true) }) {
+                val r = Rect()
+                n.getBoundsInScreen(r)
+                if (r.top > 0 && (best < 0 || r.top < best)) best = r.top
             }
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
         }
         return best
     }
 
-    private fun confirmUnfollow() {
+    private fun confirmUnfollow(): Boolean {
         for (w in windows) {
             val root = w.root ?: continue
             val node = findByText(root, "Unfollow") ?: continue
-            (clickableOf(node) ?: node)
-                .performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            return
+            val target = clickableOf(node) ?: node
+            if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         }
+        return false
     }
 
     private fun findByText(root: AccessibilityNodeInfo, text: String):
@@ -246,12 +321,10 @@ class AutoService : AccessibilityService() {
         while (queue.isNotEmpty()) {
             val n = queue.removeFirst()
             if (n.isScrollable) {
-                lastKey = ""
                 if (n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
             }
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
         }
-        lastKey = ""
         return swipe(false)
     }
 
@@ -278,7 +351,7 @@ class AutoService : AccessibilityService() {
         path.moveTo(w / 2f, from)
         path.lineTo(w / 2f, to)
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 200))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 190))
             .build()
         return dispatchGesture(gesture, null, null)
     }

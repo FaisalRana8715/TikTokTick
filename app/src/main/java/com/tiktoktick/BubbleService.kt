@@ -19,15 +19,13 @@ class BubbleService : Service() {
 
     private lateinit var wm: WindowManager
     private var view: View? = null
-    private var panel: View? = null
     private var statusDot: TextView? = null
-    private var statusText: TextView? = null
     private var countText: TextView? = null
-    private var modeFollow: TextView? = null
-    private var modeUnfollow: TextView? = null
+    private var modeButton: TextView? = null
+    private var collapse: List<View> = emptyList()
     private var expanded = true
     private var mode = AutoService.MODE_FOLLOW
-    private var delay = 200L
+    private var delay = 140L
 
     override fun onCreate() {
         super.onCreate()
@@ -46,7 +44,7 @@ class BubbleService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         mode = intent?.getIntExtra("mode", AutoService.MODE_FOLLOW)
             ?: AutoService.MODE_FOLLOW
-        delay = intent?.getLongExtra("delay", 200L) ?: 200L
+        delay = intent?.getLongExtra("delay", 140L) ?: 140L
         if (view == null) showPanel()
         return START_STICKY
     }
@@ -54,11 +52,18 @@ class BubbleService : Service() {
     private fun showPanel() {
         val v = LayoutInflater.from(this).inflate(R.layout.view_bubble, null)
         statusDot = v.findViewById(R.id.statusDot)
-        statusText = v.findViewById(R.id.statusText)
         countText = v.findViewById(R.id.countText)
-        modeFollow = v.findViewById(R.id.modeFollow)
-        modeUnfollow = v.findViewById(R.id.modeUnfollow)
-        panel = v.findViewById(R.id.panel)
+        modeButton = v.findViewById(R.id.btnMode)
+
+        collapse = listOf(
+            v.findViewById(R.id.btnMode),
+            v.findViewById(R.id.btnStart),
+            v.findViewById(R.id.btnPause),
+            v.findViewById(R.id.btnResume),
+            v.findViewById(R.id.btnRestart),
+            v.findViewById(R.id.btnMin),
+            v.findViewById(R.id.btnClose)
+        )
 
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -67,12 +72,12 @@ class BubbleService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT)
         p.gravity = Gravity.TOP or Gravity.START
-        p.x = 16
-        p.y = 260
+        p.x = 10
+        p.y = 300
 
-        attachDrag(v.findViewById(R.id.header), v, p)
+        attachDrag(v.findViewById(R.id.dragger), v, p)
 
-        v.findViewById<View>(R.id.btnExpand).setOnClickListener { toggleExpand() }
+        v.findViewById<View>(R.id.btnMin).setOnClickListener { setExpanded(false) }
         v.findViewById<View>(R.id.btnClose).setOnClickListener { shutdown() }
 
         v.findViewById<View>(R.id.btnStart).setOnClickListener {
@@ -89,17 +94,13 @@ class BubbleService : Service() {
         v.findViewById<View>(R.id.btnRestart).setOnClickListener {
             AutoService.instance?.restart()
         }
-
-        modeFollow?.setOnClickListener { setMode(AutoService.MODE_FOLLOW) }
-        modeUnfollow?.setOnClickListener { setMode(AutoService.MODE_UNFOLLOW) }
+        modeButton?.setOnClickListener { setMode(1 - mode) }
         setMode(mode)
 
         view = v
         wm.addView(v, p)
 
-        AutoService.onState = { st, c ->
-            v.post { render(st, c) }
-        }
+        AutoService.onState = { st, c -> v.post { render(st, c) } }
 
         val svc = AutoService.instance
         svc?.configure(mode, delay)
@@ -109,36 +110,25 @@ class BubbleService : Service() {
 
     private fun setMode(m: Int) {
         mode = m
-        modeFollow?.isSelected = m == AutoService.MODE_FOLLOW
-        modeUnfollow?.isSelected = m == AutoService.MODE_UNFOLLOW
+        modeButton?.text = if (m == AutoService.MODE_FOLLOW) "F" else "U"
+        modeButton?.isSelected = true
         AutoService.instance?.configure(mode, delay)
     }
 
-    private fun toggleExpand() {
-        expanded = !expanded
-        panel?.visibility = if (expanded) View.VISIBLE else View.GONE
+    private fun setExpanded(open: Boolean) {
+        expanded = open
+        for (b in collapse) b.visibility = if (open) View.VISIBLE else View.GONE
     }
 
     private fun render(st: Int, c: Int) {
         countText?.text = c.toString()
-        when (st) {
-            AutoService.STATE_RUNNING -> {
-                statusText?.text = "Running"
-                statusDot?.setTextColor(ContextCompat.getColor(this, R.color.cyan))
-            }
-            AutoService.STATE_PAUSED -> {
-                statusText?.text = "Paused"
-                statusDot?.setTextColor(ContextCompat.getColor(this, R.color.amber))
-            }
-            AutoService.STATE_DONE -> {
-                statusText?.text = "Finished"
-                statusDot?.setTextColor(ContextCompat.getColor(this, R.color.pink))
-            }
-            else -> {
-                statusText?.text = "Idle"
-                statusDot?.setTextColor(ContextCompat.getColor(this, R.color.muted))
-            }
+        val color = when (st) {
+            AutoService.STATE_RUNNING -> R.color.cyan
+            AutoService.STATE_PAUSED -> R.color.amber
+            AutoService.STATE_DONE -> R.color.pink
+            else -> R.color.muted
         }
+        statusDot?.setTextColor(ContextCompat.getColor(this, color))
     }
 
     private fun attachDrag(handle: View, root: View, p: WindowManager.LayoutParams) {
@@ -163,14 +153,16 @@ class BubbleService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX
                     val dy = e.rawY - downY
-                    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) dragged = true
+                    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) dragged = true
                     p.x = startX + dx.toInt()
                     p.y = startY + dy.toInt()
                     runCatching { wm.updateViewLayout(root, p) }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!dragged && System.currentTimeMillis() - downAt < 350) toggleExpand()
+                    if (!dragged && System.currentTimeMillis() - downAt < 350) {
+                        setExpanded(!expanded)
+                    }
                     true
                 }
                 else -> false
