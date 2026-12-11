@@ -18,8 +18,9 @@ jobs:
 
       - name: Generate project files
         run: |
+          set -euo pipefail
           python3 <<'PY'
-          import os, textwrap
+          import os
 
           FILES = {}
 
@@ -194,10 +195,13 @@ jobs:
           FILES["app/src/main/res/values/themes.xml"] = '''
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <style name="Theme.TikTokTick" parent="Theme.Material3.Dark.NoActionBar">
+              <style name="Theme.TikTokTick" parent="Theme.MaterialComponents.NoActionBar">
+                  <item name="colorPrimary">@color/cyan</item>
+                  <item name="colorAccent">@color/pink</item>
                   <item name="android:statusBarColor">@color/bg</item>
                   <item name="android:navigationBarColor">@color/bg</item>
                   <item name="android:windowBackground">@color/bg</item>
+                  <item name="android:textColor">@color/white</item>
               </style>
 
               <style name="LogoText">
@@ -631,7 +635,7 @@ jobs:
                       object : SeekBar.OnSeekBarChangeListener {
                           override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) {
                               delay = (100 + p * 7).toLong()
-                              speedLabel.text = "$delay ms per action"
+                              speedLabel.text = delay.toString() + " ms per action"
                           }
                           override fun onStartTrackingTouch(sb: SeekBar?) {}
                           override fun onStopTrackingTouch(sb: SeekBar?) {}
@@ -658,7 +662,7 @@ jobs:
                           Toast.LENGTH_LONG).show()
                       startActivity(
                           Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                              Uri.parse("package:$packageName")))
+                              Uri.parse("package:" + packageName)))
                       return
                   }
                   if (Build.VERSION.SDK_INT >= 33 &&
@@ -692,7 +696,7 @@ jobs:
               private fun accessibilityOn(): Boolean {
                   val s = Settings.Secure.getString(
                       contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-                  return s.contains("$packageName/${AutoService::class.java.name}")
+                  return s.contains(packageName + "/" + AutoService::class.java.name)
               }
           }
           '''
@@ -704,6 +708,7 @@ jobs:
           import android.graphics.Rect
           import android.os.Handler
           import android.os.Looper
+          import android.view.accessibility.AccessibilityEvent
           import android.view.accessibility.AccessibilityNodeInfo
 
           class AutoService : AccessibilityService() {
@@ -735,6 +740,8 @@ jobs:
                   handler.removeCallbacksAndMessages(null)
                   super.onDestroy()
               }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
               override fun onInterrupt() {}
 
@@ -772,7 +779,7 @@ jobs:
                   }
                   val r = Rect()
                   target.getBoundsInScreen(r)
-                  val key = "${r.top}:${r.left}"
+                  val key = r.top.toString() + ":" + r.left.toString()
                   if (key == lastKey) {
                       idle++
                       if (idle > 3) {
@@ -788,7 +795,8 @@ jobs:
                   }
 
                   val clickable = clickableOf(target)
-                  if (clickable != null && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                  if (clickable != null &&
+                      clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                       count++
                       onUpdate?.invoke(count)
                       idle = 0
@@ -817,7 +825,8 @@ jobs:
                       if (label == want) {
                           val r = Rect()
                           n.getBoundsInScreen(r)
-                          if (r.top > floor && r.top < bestTop && r.width() > 40 && r.height() > 20) {
+                          if (r.top > floor && r.top < bestTop &&
+                              r.width() > 40 && r.height() > 20) {
                               bestTop = r.top
                               best = n
                           }
@@ -837,12 +846,14 @@ jobs:
                   }
               }
 
-              private fun findByText(root: AccessibilityNodeInfo, text: String): AccessibilityNodeInfo? {
+              private fun findByText(root: AccessibilityNodeInfo, text: String):
+                      AccessibilityNodeInfo? {
                   val queue = ArrayDeque<AccessibilityNodeInfo>()
                   queue.add(root)
                   while (queue.isNotEmpty()) {
                       val n = queue.removeFirst()
-                      if (n.text?.toString() == text || n.contentDescription?.toString() == text) return n
+                      if (n.text?.toString() == text ||
+                          n.contentDescription?.toString() == text) return n
                       for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
                   }
                   return null
@@ -896,7 +907,6 @@ jobs:
 
               private lateinit var wm: WindowManager
               private var view: View? = null
-              private var params: WindowManager.LayoutParams? = null
               private var icon: TextView? = null
               private var counter: TextView? = null
               private var running = false
@@ -906,7 +916,8 @@ jobs:
               override fun onCreate() {
                   super.onCreate()
                   wm = getSystemService(WINDOW_SERVICE) as WindowManager
-                  val ch = NotificationChannel("tick", "TikTokTick", NotificationManager.IMPORTANCE_LOW)
+                  val ch = NotificationChannel("tick", "TikTokTick",
+                      NotificationManager.IMPORTANCE_LOW)
                   (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
                       .createNotificationChannel(ch)
                   startForeground(1, NotificationCompat.Builder(this, "tick")
@@ -917,7 +928,8 @@ jobs:
               }
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  mode = intent?.getIntExtra("mode", AutoService.MODE_FOLLOW) ?: AutoService.MODE_FOLLOW
+                  mode = intent?.getIntExtra("mode", AutoService.MODE_FOLLOW)
+                      ?: AutoService.MODE_FOLLOW
                   delay = intent?.getLongExtra("delay", 220L) ?: 220L
                   if (view == null) showBubble()
                   return START_STICKY
@@ -948,8 +960,10 @@ jobs:
                   v.setOnTouchListener { _, e ->
                       when (e.action) {
                           MotionEvent.ACTION_DOWN -> {
-                              downX = e.rawX; downY = e.rawY
-                              startX = p.x; startY = p.y
+                              downX = e.rawX
+                              downY = e.rawY
+                              startX = p.x
+                              startY = p.y
                               dragged = false
                               downAt = System.currentTimeMillis()
                               true
@@ -972,7 +986,6 @@ jobs:
                   }
 
                   view = v
-                  params = p
                   wm.addView(v, p)
 
                   AutoService.onUpdate = { c ->
@@ -1021,14 +1034,14 @@ jobs:
 
           ## Set it up once
 
-          1. Open TikTokTick, press **Start**, enable **TikTokTick** in Accessibility.
-          2. Press **Start** again, allow **Display over other apps**.
+          1. Open TikTokTick, press Start, enable TikTokTick in Accessibility.
+          2. Press Start again, allow "Display over other apps".
 
           ## Use it
 
-          **Follow:** open a profile, tap **Followers**, press Start, tap the bubble.
+          Follow: open a profile, tap Followers, press Start, tap the bubble.
 
-          **Unfollow:** open your profile, tap **Following**, press Start, tap the bubble.
+          Unfollow: open your profile, tap Following, press Start, tap the bubble.
           It closes the "Unfollow?" popup itself.
 
           Tap the bubble to stop. Drag it anywhere.
@@ -1041,14 +1054,15 @@ jobs:
           - TikTok caps follows around 200/hour.
           '''
 
-          for path, content in FILES.items():
+          for path in FILES:
               d = os.path.dirname(path)
               if d:
                   os.makedirs(d, exist_ok=True)
               with open(path, "w", encoding="utf-8") as f:
-                  f.write(content.lstrip("\n"))
+                  f.write(FILES[path].lstrip("\n"))
+              print("wrote " + path)
 
-          print("wrote " + str(len(FILES)) + " files")
+          print("done")
           PY
 
       - name: Set up Java
@@ -1063,15 +1077,18 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build APK
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: TikTokTick-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
 
       - name: Save source to repo
+        continue-on-error: true
         run: |
           git config user.name "TikTokTick Bot"
           git config user.email "bot@users.noreply.github.com"
