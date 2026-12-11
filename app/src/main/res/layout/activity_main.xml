@@ -98,11 +98,11 @@
             android:orientation="horizontal"
             android:layout_marginTop="18dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Speed" android:textColor="@color/muted" android:textSize="12sp"/>
+                android:text="Delay" android:textColor="@color/muted" android:textSize="12sp"/>
             <TextView android:id="@+id/speedLabel"
                 android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:gravity="end"
-                android:text="220 ms per action" android:textColor="@color/cyan" android:textSize="12sp"/>
+                android:text="200 ms per action" android:textColor="@color/cyan" android:textSize="12sp"/>
         </LinearLayout>
 
         <SeekBar
@@ -110,12 +110,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:max="100"
-            android:progress="17"/>
+            android:progress="5"/>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Left = faster (risky) · Right = safer"
+            android:text="50 ms (fastest)  ·  3000 ms (slowest)"
             android:textColor="@color/muted" android:textSize="11sp"/>
 
         <LinearLayout
@@ -131,7 +131,7 @@
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="▶" android:textColor="@color/white" android:textSize="20sp"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginStart="12dp" android:text="Start"
+                android:layout_marginStart="12dp" android:text="Show panel"
                 android:textColor="@color/white" android:textSize="22sp" android:textStyle="bold"/>
         </LinearLayout>
 

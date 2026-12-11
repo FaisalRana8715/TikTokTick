@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat
 class MainActivity : AppCompatActivity() {
 
     private var mode = AutoService.MODE_FOLLOW
-    private var delay = 220L
+    private var delay = 200L
     private lateinit var cardFollow: View
     private lateinit var cardUnfollow: View
     private lateinit var speedLabel: TextView
@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar>(R.id.speed).setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, u: Boolean) {
-                    delay = (100 + p * 7).toLong()
+                    delay = (50 + p * 29.5).toLong()
                     speedLabel.text = delay.toString() + " ms per action"
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {}
@@ -83,18 +83,10 @@ class MainActivity : AppCompatActivity() {
                 .putExtra("delay", delay))
 
         Toast.makeText(this,
-            "Bubble is up. Open TikTok, go to the list, then tap the bubble.",
+            "Panel is up. Open TikTok or TikTok Lite, go to the list.",
             Toast.LENGTH_LONG).show()
 
-        launchTikTok()
         moveTaskToBack(true)
-    }
-
-    private fun launchTikTok() {
-        for (pkg in listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")) {
-            val i = packageManager.getLaunchIntentForPackage(pkg)
-            if (i != null) { startActivity(i); return }
-        }
     }
 
     private fun accessibilityOn(): Boolean {

@@ -1,6 +1,8 @@
 package com.tiktoktick
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -11,19 +13,26 @@ class AutoService : AccessibilityService() {
 
     companion object {
         @Volatile var instance: AutoService? = null
-        @Volatile var onUpdate: ((Int) -> Unit)? = null
+        @Volatile var onState: ((Int, Int) -> Unit)? = null
         const val MODE_FOLLOW = 0
         const val MODE_UNFOLLOW = 1
+        const val STATE_IDLE = 0
+        const val STATE_RUNNING = 1
+        const val STATE_PAUSED = 2
+        const val STATE_DONE = 3
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var running = false
+    private var state = STATE_IDLE
     private var mode = MODE_FOLLOW
-    private var delay = 220L
+    private var delay = 200L
     private var count = 0
     private var idle = 0
     private var lastKey = ""
     private var screenH = 2400
+    private var armed = false
+    private var lastProbe = 0L
+    private var topScrolls = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -37,30 +46,93 @@ class AutoService : AccessibilityService() {
         super.onDestroy()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
-
     override fun onInterrupt() {}
 
-    fun start(m: Int, d: Long) {
-        if (running) return
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!armed || state != STATE_IDLE) return
+        val now = System.currentTimeMillis()
+        if (now - lastProbe < 600) return
+        lastProbe = now
+        val root = rootInActiveWindow ?: return
+        if (findTarget(root) != null) {
+            armed = false
+            start()
+        }
+    }
+
+    fun configure(m: Int, d: Long) {
         mode = m
-        delay = d.coerceAtLeast(80)
+        delay = d.coerceIn(50L, 5000L)
+    }
+
+    fun arm() {
+        armed = true
+        lastProbe = 0L
+    }
+
+    fun start() {
+        if (state == STATE_RUNNING) return
+        armed = false
+        handler.removeCallbacksAndMessages(null)
         count = 0
         idle = 0
         lastKey = ""
-        running = true
-        onUpdate?.invoke(0)
+        state = STATE_RUNNING
+        emit()
         handler.postDelayed({ tick() }, 700)
     }
 
-    fun stop() {
-        running = false
+    fun pause() {
+        if (state != STATE_RUNNING) return
+        state = STATE_PAUSED
         handler.removeCallbacksAndMessages(null)
-        onUpdate?.invoke(count)
+        emit()
+    }
+
+    fun resume() {
+        if (state != STATE_PAUSED) return
+        state = STATE_RUNNING
+        emit()
+        handler.postDelayed({ tick() }, 400)
+    }
+
+    fun restart() {
+        handler.removeCallbacksAndMessages(null)
+        count = 0
+        idle = 0
+        lastKey = ""
+        state = STATE_RUNNING
+        emit()
+        topScrolls = 80
+        handler.post(scrollTopStep)
+    }
+
+    fun stopAll() {
+        state = STATE_IDLE
+        armed = false
+        handler.removeCallbacksAndMessages(null)
+        emit()
+    }
+
+    private fun emit() {
+        onState?.invoke(state, count)
+    }
+
+    private val scrollTopStep = object : Runnable {
+        override fun run() {
+            if (state != STATE_RUNNING) return
+            val root = rootInActiveWindow
+            if (root == null || topScrolls <= 0 || !scrollUp(root)) {
+                handler.postDelayed({ tick() }, 450)
+                return
+            }
+            topScrolls--
+            handler.postDelayed(this, 90)
+        }
     }
 
     private fun tick() {
-        if (!running) return
+        if (state != STATE_RUNNING) return
         val root = rootInActiveWindow
         if (root == null) {
             handler.postDelayed({ tick() }, delay)
@@ -69,8 +141,10 @@ class AutoService : AccessibilityService() {
         val target = findTarget(root)
         if (target == null) {
             idle++
-            if (!scrollDown(root) && idle > 5) { stop(); return }
-            handler.postDelayed({ tick() }, delay + 260)
+            if (!scrollDown(root)) {
+                if (idle > 6) { state = STATE_DONE; emit(); return }
+            }
+            handler.postDelayed({ tick() }, delay + 280)
             return
         }
         val r = Rect()
@@ -82,7 +156,7 @@ class AutoService : AccessibilityService() {
                 lastKey = ""
                 idle = 0
                 scrollDown(root)
-                handler.postDelayed({ tick() }, delay + 260)
+                handler.postDelayed({ tick() }, delay + 280)
                 return
             }
         } else {
@@ -94,11 +168,11 @@ class AutoService : AccessibilityService() {
         if (clickable != null &&
             clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             count++
-            onUpdate?.invoke(count)
+            onState?.invoke(state, count)
             idle = 0
             if (mode == MODE_UNFOLLOW) {
-                handler.postDelayed({ confirmUnfollow() }, 330)
-                handler.postDelayed({ tick() }, delay + 430)
+                handler.postDelayed({ confirmUnfollow() }, 300)
+                handler.postDelayed({ tick() }, delay + 400)
             } else {
                 handler.postDelayed({ tick() }, delay)
             }
@@ -173,10 +247,39 @@ class AutoService : AccessibilityService() {
             val n = queue.removeFirst()
             if (n.isScrollable) {
                 lastKey = ""
-                return n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                if (n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
             }
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
         }
-        return false
+        lastKey = ""
+        return swipe(false)
+    }
+
+    private fun scrollUp(root: AccessibilityNodeInfo): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val n = queue.removeFirst()
+            if (n.isScrollable) {
+                if (n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        return swipe(true)
+    }
+
+    private fun swipe(up: Boolean): Boolean {
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels.toFloat()
+        val h = dm.heightPixels.toFloat()
+        val from = if (up) h * 0.35f else h * 0.72f
+        val to = if (up) h * 0.72f else h * 0.35f
+        val path = Path()
+        path.moveTo(w / 2f, from)
+        path.lineTo(w / 2f, to)
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 200))
+            .build()
+        return dispatchGesture(gesture, null, null)
     }
 }

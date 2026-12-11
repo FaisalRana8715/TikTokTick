@@ -1,6 +1,6 @@
 # TikTokTick
 
-Floating bubble that taps Follow / Following buttons in TikTok for you.
+Floating control panel that taps Follow / Following buttons in TikTok or TikTok Lite.
 
 ## Install
 
@@ -9,21 +9,25 @@ Download the APK from the latest Actions run, copy it to your phone, install it
 
 ## Set it up once
 
-1. Open TikTokTick, press Start, enable TikTokTick in Accessibility.
-2. Press Start again, allow "Display over other apps".
+1. Open TikTokTick, press Show panel, enable TikTokTick in Accessibility.
+2. Press Show panel again, allow "Display over other apps".
 
 ## Use it
 
-Follow: open a profile, tap Followers, press Start, tap the bubble.
+The app no longer opens TikTok. After the panel appears:
 
-Unfollow: open your profile, tap Following, press Start, tap the bubble.
+Follow: open TikTok, go to a profile, tap Followers, press Start in the panel.
+
+Unfollow: open TikTok, go to your profile, tap Following, press Start in the panel.
 It closes the "Unfollow?" popup itself.
 
-Tap the bubble to stop. Drag it anywhere.
+The panel keeps running and auto-scrolls the list for you.
+
+Buttons: Start, Pause, Resume, Start over (resets count and scrolls back to the top),
+X (close). Drag the header to move it, tap the header to collapse it.
 
 ## Notes
 
 - Screen must stay on and TikTok in front.
-- Start with the list at the top.
-- 100-150 ms is very fast but can skip rows; 250-400 ms is safe.
+- Delay slider: 50 ms is fastest, 3000 ms is slowest.
 - TikTok caps follows around 200/hour.
